@@ -1,0 +1,29 @@
+# Binaries for programs and plugins
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Package Manager
+# Ignore vendor directory for projects using Go Modules.
+# If you are not using Go Modules, you might want to keep this.
+vendor/
+
+# Go module cache
+# This is where Go stores downloaded modules.
+# It's usually located in your GOPATH/pkg/mod, but can be created locally.
+pkg/
+
+# IDE-specific files
+.idea/        # IntelliJ IDEA
+.vscode/      # VS Code
+*.sublime-project # Sublime Text
+*.sublime-workspace # Sublime Text
+.DS_Store     # macOS
+Thumbs.db     # Windows
+
+# Environment variables
+.env
+.env.*

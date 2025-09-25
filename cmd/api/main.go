@@ -8,13 +8,22 @@ import (
 	"dns-cert-api/pkg/router"
 	"log"
 	"net/http"
+	"os"
+
+	"github.com/joho/godotenv"
+
 )
 
 func main() {
-	mongoUri := "mongodb://localhost:27017"
-	dbName := "dns-cert-db"
-	collectionName := "analysis-results"
-	serverPort := ":8080"
+	if err := godotenv.Load(); err != nil {
+		log.Fatalf("Erro ao carregar as variáveis de ambiente: %v", err)
+	}
+
+	mongoUri := os.Getenv("MONGO_URI")
+	dbName := os.Getenv("MONGO_DATABASE")
+	collectionName := os.Getenv("MONGO_COLLECTION")
+	serverPort := os.Getenv("SERVER_PORT")
+
 
 	// ---- INICIALIZAÇÃO DO BANCO DE DADOS E ID
 	// 1. Camada de Banco de dados
