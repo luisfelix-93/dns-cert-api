@@ -1,6 +1,10 @@
 package analysis
+
 import (
 	"context"
+	"fmt"
+	"net"
+	"sync"
 	"time"
 )
 
@@ -14,7 +18,6 @@ func NewService(repo Repository) Service {
 	}
 }
 
-
 func (s *service) GetHistory(ctx context.Context, target string) ([]*AnalysisResult, error) {
 	return s.repo.FindByTarget(ctx, target)
 }
@@ -22,7 +25,7 @@ func (s *service) GetHistory(ctx context.Context, target string) ([]*AnalysisRes
 func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, error) {
 	dnsChan := make(chan *DNSResult)
 	sslChan := make(chan *SSLResult)
-	
+
 	go func() {
 		dnsChan <- performDNSCheck(target)
 	}()
@@ -35,8 +38,8 @@ func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, 
 	var sslResult *SSLResult
 	for i := 0; i < 2; i++ {
 		select {
-			case dnsResult = <-dnsChan:
-			case sslResult = <-sslChan:
+		case dnsResult = <-dnsChan:
+		case sslResult = <-sslChan:
 		}
 	}
 
@@ -56,16 +59,86 @@ func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, 
 }
 
 func performDNSCheck(target string) *DNSResult {
-	time.Sleep(150 * time.Millisecond)
+	var wg sync.WaitGroup
+	var mu sync.Mutex // Mutex para proteger o acesso concorrente ao 'result'
+	result := &DNSResult{}
 
-	return &DNSResult{
-		A:     []string{"192.168.0.1"},
-		AAAA:  []string{"2001:db8::1"},
-		CNAME: []string{"example.com"},
-		MX:    []string{"mail.example.com"},
-		NS:    []string{"ns1.example.com", "ns2.example.com"},
-		TXT:   []string{"txt1", "txt2"},
-	}
+	// Registros A (IPv4)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		ips, err := net.LookupIP(target)
+		if err == nil {
+			mu.Lock()
+			for _, ip := range ips {
+				if ipv4 := ip.To4(); ipv4 != nil {
+					result.A = append(result.A, ipv4.String())
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
+	// Registros AAAA (IPv6)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		ips, err := net.LookupIP(target)
+		if err == nil {
+			mu.Lock()
+			for _, ip := range ips {
+				if ipv6 := ip.To16(); ipv6 != nil && ip.To4() == nil {
+					result.AAAA = append(result.AAAA, ipv6.String())
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
+	// Registros MX (Mail Exchange)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		mxs, err := net.LookupMX(target)
+		if err == nil {
+			mu.Lock()
+			for _, mx := range mxs {
+				result.MX = append(result.MX, fmt.Sprintf("%d %s", mx.Pref, mx.Host))
+			}
+			mu.Unlock()
+		}
+	}()
+
+	// Registros TXT (Text)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		txts, err := net.LookupTXT(target)
+		if err == nil {
+			mu.Lock()
+			result.TXT = txts
+			mu.Unlock()
+		}
+	}()
+
+	// Registros NS (Name Server)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		nss, err := net.LookupNS(target)
+		if err == nil {
+			mu.Lock()
+			for _, ns := range nss {
+				result.NS = append(result.NS, ns.Host)
+			}
+			mu.Unlock()
+		}
+	}()
+
+	// Espera todas as goroutines terminarem
+	wg.Wait()
+
+	return result
 }
 
 func performSSLCheck(target string) *SSLResult {
@@ -73,12 +146,12 @@ func performSSLCheck(target string) *SSLResult {
 
 	now := time.Now().UTC()
 	return &SSLResult{
-		IsValid:         true,
-		IssuedTo:        "example.com",
-		IssuedBy:        "Let's Encrypt",
-		ValidFrom:       now.AddDate(0, -2, 0),
-		ValidUntil:      now.AddDate(0, 1, 0),
-		DaysRemaining:   30,
-		CoveredDomains:  []string{"example.com", "subdomain.example.com"},
+		IsValid:        true,
+		IssuedTo:       "example.com",
+		IssuedBy:       "Let's Encrypt",
+		ValidFrom:      now.AddDate(0, -2, 0),
+		ValidUntil:     now.AddDate(0, 1, 0),
+		DaysRemaining:  30,
+		CoveredDomains: []string{"example.com", "subdomain.example.com"},
 	}
 }
