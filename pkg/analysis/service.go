@@ -6,6 +6,7 @@ import (
 	"net"
 	"sync"
 	"time"
+	"crypto/tls"
 )
 
 type service struct {
@@ -142,16 +143,52 @@ func performDNSCheck(target string) *DNSResult {
 }
 
 func performSSLCheck(target string) *SSLResult {
-	time.Sleep(200 * time.Millisecond)
+	result := &SSLResult{}
 
-	now := time.Now().UTC()
-	return &SSLResult{
-		IsValid:        true,
-		IssuedTo:       "example.com",
-		IssuedBy:       "Let's Encrypt",
-		ValidFrom:      now.AddDate(0, -2, 0),
-		ValidUntil:     now.AddDate(0, 1, 0),
-		DaysRemaining:  30,
-		CoveredDomains: []string{"example.com", "subdomain.example.com"},
+	dialer := &net.Dialer{
+		Timeout: 5 * time.Second,
 	}
+
+	config := tls.Config{
+		ServerName: target,
+		InsecureSkipVerify: true,
+	}
+
+	conn, err := tls.DialWithDialer(dialer, "tcp", target+":443", &config)
+	if err != nil {
+		result.Error = fmt.Sprintf("Falha ao conectar via TLS: %v", err)
+		result.IsValid = false
+		return result 
+	}
+
+	defer conn.Close()
+
+	state := conn.ConnectionState()
+	if len(state.PeerCertificates) == 0 {
+		result.Error = "O servidor não apresentou nenhum certificado."
+		return result
+	}
+
+	cert := state.PeerCertificates[0]
+
+	if err := cert.VerifyHostname(target); err != nil {
+		result.IsValid = false
+		result.Error=fmt.Sprintf("O certificado não é válido para o hostname '%s': %v", target, err)
+	} else {
+		result.IsValid = true
+	}
+
+	result.IssuedTo = cert.Subject.CommonName
+	result.IssuedBy = cert.Issuer.CommonName
+	result.ValidFrom = cert.NotBefore
+	result.ValidUntil = cert.NotAfter
+	result.CoveredDomains = cert.DNSNames
+
+	if !cert.NotAfter.IsZero() {
+		days := time.Until(cert.NotAfter).Hours() / 24
+		if days > 0 {
+			result.DaysRemaining = int(days)
+		}
+	}
+	return result
 }
