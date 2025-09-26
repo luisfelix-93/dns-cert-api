@@ -1,10 +1,11 @@
 package analysis
 
-
 import (
 	"context"
-	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
@@ -47,4 +48,16 @@ func (r *mongoRepository) FindByTarget(ctx context.Context, target string) ([]*A
 	}
 
 	return results, nil
+}
+
+func (r *mongoRepository) FindById(ctx context.Context, id uuid.UUID) (*AnalysisResult, error){
+	var result AnalysisResult
+	filter := bson.M{"_id": id}
+
+	err := r.collection.FindOne(ctx, filter).Decode(&result)
+	if err != nil {
+		return nil, err
+	}
+	
+	return &result, nil
 }

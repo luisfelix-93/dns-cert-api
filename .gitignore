@@ -27,3 +27,6 @@ Thumbs.db     # Windows
 # Environment variables
 .env
 .env.*
+
+# Project
+PR_SUMMARY.md

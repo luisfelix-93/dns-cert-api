@@ -22,6 +22,7 @@ func SetupRouter(ah *handler.AnalysisHandler) http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/analyze", ah.Analyze)
 		r.Get("/history/{target}", ah.GetHistory)
+		r.Get("/analysis/{id}", ah.GetById)
 	})
 
 	return r

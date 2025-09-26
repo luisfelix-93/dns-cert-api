@@ -2,11 +2,13 @@ package analysis
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"sync"
 	"time"
-	"crypto/tls"
+
+	"github.com/google/uuid"
 )
 
 type service struct {
@@ -21,6 +23,10 @@ func NewService(repo Repository) Service {
 
 func (s *service) GetHistory(ctx context.Context, target string) ([]*AnalysisResult, error) {
 	return s.repo.FindByTarget(ctx, target)
+}
+
+func (s *service) GetById(ctx context.Context, id uuid.UUID) (*AnalysisResult, error) {
+	return s.repo.FindById(ctx, id)
 }
 
 func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, error) {
@@ -45,6 +51,7 @@ func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, 
 	}
 
 	result := &AnalysisResult{
+		ID:        uuid.New(),
 		Target:    target,
 		Status:    "success",
 		CheckedAt: time.Now(),
