@@ -43,7 +43,7 @@ func main() {
 
 	r :=router.SetupRouter(analysisHandler)
 	
-	log.Printf("Servidor iniciado e escutano na porta %S", serverPort)
+	log.Printf("Servidor iniciado e escutano na porta %s", serverPort)
 
 
 	if err := http.ListenAndServe(serverPort, r); err != nil {
