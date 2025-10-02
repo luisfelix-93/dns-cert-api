@@ -1,10 +1,13 @@
 package handler
 
 import (
+	"dns-cert-api/pkg/analysis"
 	"encoding/json"
 	"net/http"
-	"dns-cert-api/pkg/analysis"
+
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 type AnalysisHandler struct {
@@ -18,7 +21,7 @@ func NewAnalysisHandler(s analysis.Service) *AnalysisHandler {
 }
 
 type analyzeRequest struct {
-	Target string `json: "target"`
+	Target string `json:"target"`
 }
 
 func (h *AnalysisHandler) Analyze(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +60,28 @@ func (h *AnalysisHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, http.StatusOK, results)
+}
+
+func (h *AnalysisHandler) GetById(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "O ID não é um UUID válido")
+		return
+	}
+
+	result, err := h.service.GetById(r.Context(), id)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			respondWithError(w, http.StatusNotFound, "Nenhuma análise encontrada com o ID fornecido")
+			return
+		}
+		respondWithError(w, http.StatusInternalServerError, "Erro ao buscar a análise")
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, result)
 }
 
 func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {

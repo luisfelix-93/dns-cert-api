@@ -16,7 +16,7 @@ import (
 
 func main() {
 	if err := godotenv.Load(); err != nil {
-		log.Fatalf("Erro ao carregar as variáveis de ambiente: %v", err)
+		log.Printf("Erro ao carregar as variáveis de ambiente: %v", err)
 	}
 
 	mongoUri := os.Getenv("MONGO_URI")
@@ -43,7 +43,7 @@ func main() {
 
 	r :=router.SetupRouter(analysisHandler)
 	
-	log.Printf("Servidor iniciado e escutano na porta %S", serverPort)
+	log.Printf("Servidor iniciado e escutando na porta %s", serverPort)
 
 
 	if err := http.ListenAndServe(serverPort, r); err != nil {
