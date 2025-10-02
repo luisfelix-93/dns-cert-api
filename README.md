@@ -105,3 +105,49 @@ Para construir e executar a aplicação com Docker, siga os passos abaixo:
     ```
 
     A flag `-p 8080:8080` mapeia a porta 8080 do seu host para a porta 8080 do container, que é a porta exposta pela aplicação. Se você configurou uma `SERVER_PORT` diferente no seu `.env`, ajuste o mapeamento da porta.
+
+## Testes
+
+O projeto possui testes end-to-end que validam os principais fluxos da API. Para executar os testes localmente, siga os passos:
+
+1.  **Crie um arquivo de ambiente para testes**:
+    Na raiz do projeto, crie um arquivo chamado `.env.test` com a seguinte configuração, apontando para um banco de dados de teste:
+
+    ```
+    MONGO_URI=mongodb://localhost:27017
+    MONGO_DATABASE=health_checker_test_db
+    MONGO_COLLECTION=test_results
+    SERVER_PORT=:8081
+    ```
+
+2.  **Inicie um container do MongoDB**:
+    Se você não tiver um MongoDB rodando localmente, pode usar o Docker:
+    ```bash
+    docker run -d -p 27017:27017 --name mongo-test mongo:latest
+    ```
+
+3.  **Execute os testes**:
+    Com o banco de dados de teste acessível, execute o seguinte comando na raiz do projeto:
+    ```bash
+    go test -v ./...
+    ```
+
+## Integração e Entrega Contínua (CI/CD)
+
+O projeto utiliza GitHub Actions para automatizar os processos de teste, integração e entrega.
+
+### Integração Contínua (CI)
+
+O workflow de CI, definido em `.github/workflows/ci.yaml`, é acionado a cada `push` para qualquer branch do repositório. Ele executa os seguintes passos:
+1.  **Configura o ambiente**: Inicia um container do MongoDB para ser usado nos testes.
+2.  **Instala as dependências**: Executa `go mod tidy`.
+3.  **Executa os testes**: Roda todos os testes end-to-end da aplicação.
+4.  **Compila a aplicação**: Gera o binário da aplicação para garantir que o código está compilando corretamente.
+5.  **Cria Pull Request (Opcional)**: Se o push não for para a branch `main`, um Pull Request é criado automaticamente para facilitar a revisão do código.
+
+### Entrega Contínua (CD)
+
+O workflow de CD, definido em `.github/workflows/docker.yaml`, é acionado quando um Pull Request é fechado e mesclado na branch `main`. Ele realiza os seguintes passos:
+1.  **Login no Docker Hub**: Autentica no Docker Hub usando credenciais armazenadas em `secrets`.
+2.  **Build e Push da Imagem**: Constrói uma nova imagem Docker da aplicação.
+3.  **Publica a Imagem**: Envia a imagem para o Docker Hub com duas tags: `latest` e uma tag com a data atual (no formato `YYYYMMDD`).
