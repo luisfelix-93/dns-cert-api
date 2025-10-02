@@ -33,13 +33,13 @@ type App struct {
 func TestMain(m *testing.M) {
 	// Carrega as variáveis do nosso arquivo .env.test
 	if err := godotenv.Load("../../.env.test"); err != nil {
-		log.Fatalf("Erro ao carregar o arquivo .env.test: %v", err)
+		log.Printf("Erro ao carregar o arquivo .env.test: %v", err)
 	}
 
 	// Conecta ao banco de dados de TESTE
 	db, err := database.ConnectMongoDB(os.Getenv("MONGO_URI"), os.Getenv("MONGO_DATABASE"))
 	if err != nil {
-		log.Fatalf("Não foi possível conectar ao banco de dados de teste: %v", err)
+		log.Printf("Não foi possível conectar ao banco de dados de teste: %v", err)
 	}
 	testDB = db // Guarda a referência para limparmos a coleção
 

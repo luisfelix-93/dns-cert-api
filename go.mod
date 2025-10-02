@@ -21,3 +21,5 @@ require (
 	golang.org/x/sync v0.8.0 // indirect
 	golang.org/x/text v0.17.0 // indirect
 )
+
+require github.com/go-chi/cors v1.2.2
