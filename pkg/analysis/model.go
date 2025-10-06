@@ -12,8 +12,14 @@ type AnalysisResult struct {
 	CheckedAt time.Time          `bson:"checked_at"`
 	DNS       *DNSResult         `bson:"dns,omitempty" json:"dns,omitempty"`
 	SSL       *SSLResult         `bson:"ssl,omitempty" json:"ssl,omitempty"`
+	Headers   *HeaderResult      `bson:"headers,omitempty" json:"headers,omitempty"`
 }
 
+type HeaderResult struct {
+	StatusCode  int                    `bson:"status_code" json:"status_code"`
+	Headers     map[string][]string    `bson:"headers" json:"headers"`
+	Error       string                 `bson:"error,omitempty" json:"error,omitempty"`    
+}
 
 type DNSResult struct {
 		A     []string `bson:"a,omitempty" json:"a,omitempty"`
