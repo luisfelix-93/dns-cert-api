@@ -6,6 +6,7 @@ API para análise de registros DNS e certificados de segurança de um determinad
 
 - Analisa os registros DNS de um domínio.
 - Analisa o certificado de segurança de um domínio.
+- Analisa os cabeçalhos HTTP de um domínio.
 - Armazena o histórico de análises em um banco de dados MongoDB.
 - Fornece um endpoint para consultar o histórico de análises.
 
@@ -18,7 +19,7 @@ A arquitetura do projeto segue uma abordagem em camadas, separando as responsabi
 - `pkg/`: Contém toda a lógica de negócio da aplicação, dividida em sub-pacotes:
     - `router`: Define as rotas da API e as associa aos seus respectivos `handlers`.
     - `handler`: Camada responsável por receber as requisições HTTP, validar os dados de entrada, chamar os serviços apropriados e retornar as respostas.
-    - `analysis`: Contém a lógica de negócio principal para a análise de DNS e certificados.
+    - `analysis`: Contém a lógica de negócio principal para a análise de DNS, certificados e cabeçalhos HTTP.
     - `database`: Abstrai a comunicação com o banco de dados MongoDB, fornecendo métodos para criar, ler, atualizar e deletar registros.
 
 - `configs/`: Armazena os arquivos de configuração da aplicação, como o `config.yaml`.
@@ -27,7 +28,7 @@ O fluxo de uma requisição é o seguinte:
 1. A requisição chega a uma rota definida no pacote `router`.
 2. O `router` direciona a requisição para o `handler` correspondente.
 3. O `handler` processa a requisição, interage com o serviço de `analysis` para executar a lógica de negócio.
-4. O serviço de `analysis` utiliza o pacote `database` para persistir ou consultar dados.
+4. O serviço de `analysis` executa as análises de DNS, SSL e cabeçalhos HTTP em paralelo e utiliza o pacote `database` para persistir ou consultar dados.
 5. O `handler` formula a resposta e a envia de volta ao cliente.
 
 ## Endpoints da API
