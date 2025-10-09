@@ -5,6 +5,9 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net"
+	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,24 +32,45 @@ func (s *service) GetById(ctx context.Context, id uuid.UUID) (*AnalysisResult, e
 	return s.repo.FindById(ctx, id)
 }
 
+func sanitizeTarget(target string) string {
+	target = strings.ToLower(target)
+	if !strings.Contains(target, "://") {
+		target = "http://" + target
+	}
+	parsedURL, err := url.Parse(target)
+	if err != nil {
+		return strings.TrimPrefix(target, "http://")
+	}
+	return parsedURL.Hostname()
+}
+
+
 func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, error) {
+	cleanTarget := sanitizeTarget(target)
 	dnsChan := make(chan *DNSResult)
 	sslChan := make(chan *SSLResult)
+	headerChan := make(chan *HeaderResult)
 
 	go func() {
-		dnsChan <- performDNSCheck(target)
+		dnsChan <- performDNSCheck(cleanTarget)
 	}()
 
 	go func() {
-		sslChan <- performSSLCheck(target)
+		sslChan <- performSSLCheck(cleanTarget)
+	}()
+
+	go func() {
+		headerChan <- performHeaderCheck(cleanTarget)
 	}()
 
 	var dnsResult *DNSResult
 	var sslResult *SSLResult
-	for i := 0; i < 2; i++ {
+	var headerResult *HeaderResult
+	for i := 0; i < 3; i++ {
 		select {
 		case dnsResult = <-dnsChan:
 		case sslResult = <-sslChan:
+		case headerResult = <-headerChan:
 		}
 	}
 
@@ -57,6 +81,7 @@ func (s *service) Analyze(ctx context.Context, target string) (*AnalysisResult, 
 		CheckedAt: time.Now(),
 		DNS:       dnsResult,
 		SSL:       sslResult,
+		Headers: headerResult,
 	}
 
 	if err := s.repo.Create(ctx, result); err != nil {
@@ -198,4 +223,28 @@ func performSSLCheck(target string) *SSLResult {
 		}
 	}
 	return result
+}
+
+func performHeaderCheck(target string) *HeaderResult {
+	client := &http.Client {
+		Timeout: 10 * time.Second,
+	}
+
+	req, err := http.NewRequest("GET", "https://"+target, nil)
+	if err != nil {
+		return &HeaderResult{Error: fmt.Sprintf("Erro ao criar requisição: %v", err)}
+	}
+
+	req.Header.Set("User-Agent", "Mozilla/5.0(Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari")
+
+	res, err := client.Do(req)
+	if err != nil {
+		return &HeaderResult{Error: fmt.Sprintf("Erro ao fazer a requisição: %v", err)}
+	}
+
+	defer res.Body.Close()
+	return &HeaderResult{
+		StatusCode: res.StatusCode,
+		Headers: res.Header,
+	}
 }
